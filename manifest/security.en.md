@@ -56,6 +56,17 @@ Agents present a signed "Manifest" or "Identity Certificate" (conceptually simil
 To ensure human control, USP specifies a standard termination protocol.
 If a Service Provider triggers a "Panic Button", the server sends a standardized `SIGTERM` signal. The Agent MUST immediately cease all operations.
 
+### 2.6 Production Hardening & Agent Threat Model (v0.2)
+
+Real-world production agent deployments show that conceptual guardrails must be backed by concrete protocol-level controls:
+
+1. **Destination Scoping (Anti-Exfiltration against Prompt Injection):** Tools with external side effects (outbound messaging, email, webhooks) **MUST** restrict recipients to pre-authorized contacts/sessions belonging to the authenticated tenant, preventing prompt injection from exfiltrating data to arbitrary targets.
+2. **Opaque Public IDs (`publicId`) & Signed Capability URLs:** Entities exposed in USP contracts **MUST** use opaque UUIDs rather than sequential integer IDs. Sensitive artifacts (PDF quotes, tax invoices, execution photos) **MUST** use HMAC-SHA256 signed capability URLs with constant-time verification and expiration.
+3. **Multi-Tenant Isolation by Contract (Fail-Closed):** Every tenant-scoped operation **MUST** explicitly validate `tenantId` against the authenticated session's permissions; silent fallback to a default tenant is **forbidden**.
+4. **Monetary & Risk Budget Ledger + Hard Lock:** Alongside action-based Risk Budgets, providers **MUST** maintain an auditable budget ledger with an emergency `hardLock` that immediately blocks critical commands with `u.core:SERVICE_LOCKED`.
+5. **Anti-SSRF for External Media & Webhooks:** When processing agent-supplied `photo_url`, attachments, or callback URLs, servers **MUST** block loopback, private networks (RFC 1918), link-local/metadata (`169.254.0.0/16`), and open redirects.
+6. **Secure MCP Binding (OAuth 2.1 + PKCE `S256` + Deny-by-Default):** Servers exposing USP over MCP **MUST** enforce deny-by-default tool discovery and execution by role, mandatory PKCE `S256`, single-use auth codes, and strict isolation of field-technician roles. See [`manifest/mcp-binding.en.md`](./mcp-binding.en.md).
+
 ---
 
 ## 3. Technical Security Implementation (Defense in Depth)

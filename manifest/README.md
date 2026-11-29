@@ -35,15 +35,19 @@ Segurança é uma preocupação fundamental, com suporte nativo para autenticaç
 - [Especificação Técnica](./specification.md) - Detalhes técnicos completos do protocolo
 - [Contratos de Serviço](./contracts.md) - Definição de contratos e interfaces
 - [Mensagens e Payloads](./messages.md) - Estrutura de mensagens e formatos de dados
-- [Segurança](./security.md) - Especificações de segurança e autenticação
+- [Segurança](./security.md) - Especificações de segurança, autenticação e hardening de produção
 - [Extensões](./extensions.md) - Como criar e usar extensões do protocolo
+- [Execução em Campo (`u.service:execution`)](./field-execution.md) - Ciclo pós-booking (D-Q-B-E), prova de serviço e reputação
+- [Binding `USP-over-MCP` & WebMCP](./mcp-binding.md) - Exposição segura de primitivos USP via MCP
 
 **English:**
 - [Technical Specification](./specification.en.md) - Complete technical details of the protocol
 - [Service Contracts](./contracts.en.md) - Contract and interface definitions
 - [Messages and Payloads](./messages.en.md) - Message structure and data formats
-- [Security](./security.en.md) - Security and authentication specifications
+- [Security](./security.en.md) - Security, authentication and production hardening specifications
 - [Extensions](./extensions.en.md) - How to create and use protocol extensions
+- [Field Execution (`u.service:execution`)](./field-execution.en.md) - Post-booking lifecycle (D-Q-B-E), proof of service & reputation
+- [`USP-over-MCP` & WebMCP Binding](./mcp-binding.en.md) - Exposing USP primitives safely over MCP
 
 ## 🏗️ Arquitetura
 

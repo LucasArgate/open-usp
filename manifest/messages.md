@@ -45,6 +45,10 @@ O header contém informações de controle da mensagem:
 | `service` | string | Sim | ID do serviço destinatário |
 | `endpoint` | string | Sim | Endpoint dentro do serviço |
 | `correlationId` | string (UUID) | Não | ID para correlacionar request/response |
+| `tenantId` | string (UUID) | Condicional | Identificador opaco do tenant/unidade (obrigatório em provedores multi-tenant; sem fallback silencioso) |
+| `idempotencyKey` | string | Condicional | Chave determinística para deduplicação/replay seguro em comandos |
+| `executionMode` | enum | Não | Modo de execução: `live` (padrão), `dry_run` ou `provisional` |
+| `auditRef` | string (UUID) | Não | Referência ao registro imutável no Jornal / Ledger (`u.core`) |
 | `version` | string | Sim | Versão do protocolo USP |
 
 ### 2.3 Payload
@@ -135,6 +139,15 @@ Mensagem de evento publicada por um serviço.
 **Campos Adicionais no Header**:
 - `event`: Nome do evento
 - `source`: ID do serviço que publicou o evento
+
+#### 3.3.1 Ciclo Assíncrono e Aprovação Humana (*Human-in-the-Loop* — v0.2)
+Operações assíncronas ou de longa duração (ex.: digestão de mídia, execução em background ou reservas em modo `provisional`) devem publicar transições explícitas de estado (`queued` → `processing` → `done` | `failed`) e, quando exigirem aprovação humana, emitir os eventos canônicos:
+
+- `u.service:action.provisional_created` — ação aceita (`202 Accepted`) aguardando revisão humana;
+- `u.service:action.approved` — operador humano aprovou a execução (contém `approvedBy`, `auditRef` e o `order_id` confirmado);
+- `u.service:action.rejected` — operador humano rejeitou ou alterou a solicitação (contém `reasonCode` estruturado).
+
+> **Separação Fatos vs. Linguagem Natural (v0.2):** Payloads de resposta e eventos **DEVEM** transportar fatos estruturados, estados e restrições em vez de textos engessados de script. A redação natural adaptada ao canal (WhatsApp, chat web, voz) é responsabilidade do agente consumidor.
 
 ### 3.4 Error
 

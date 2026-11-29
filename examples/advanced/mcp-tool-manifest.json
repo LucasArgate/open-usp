@@ -1,0 +1,47 @@
+{
+  "profile": "u.service:mcp-binding@0.2.0",
+  "transport": "streamable-http",
+  "security": {
+    "oauth_version": "2.1",
+    "pkce_required": "S256",
+    "single_use_auth_codes": true,
+    "deny_by_default": true,
+    "blocked_roles_for_commercial_tools": ["field_technician"],
+    "hard_lock_error_code": "u.core:SERVICE_LOCKED"
+  },
+  "tools": [
+    {
+      "name": "usp_check_serviceability",
+      "kind": "query",
+      "risk_cost": 1,
+      "allowed_roles": ["anonymous", "customer", "operator", "tenant_admin"],
+      "description": "Validate service coverage with explicit geographic granularity and disambiguation."
+    },
+    {
+      "name": "usp_request_quote",
+      "kind": "query",
+      "risk_cost": 5,
+      "allowed_roles": ["anonymous", "customer", "operator", "tenant_admin"],
+      "supports_execution_modes": ["live", "dry_run"],
+      "description": "Return structured DEFINITIVE, ESTIMATE, or PARTIAL_QUOTE facts without scripted prose."
+    },
+    {
+      "name": "usp_book_service",
+      "kind": "command",
+      "risk_cost": 50,
+      "allowed_roles": ["customer", "operator", "tenant_admin"],
+      "default_mode_for_unverified": "provisional",
+      "requires_idempotency_key": true,
+      "requires_tenant_public_id": true,
+      "description": "Reserve a service slot; automatically downgrades untrusted agents to 202 PROVISIONAL."
+    },
+    {
+      "name": "usp_send_quote_message",
+      "kind": "command",
+      "risk_cost": 20,
+      "allowed_roles": ["operator", "tenant_admin"],
+      "destination_scoping": "existing_tenant_conversations_only",
+      "description": "Send quote summary strictly to an existing authorized conversation in the active tenant."
+    }
+  ]
+}

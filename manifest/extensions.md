@@ -212,6 +212,8 @@ Extensões mantidas pelo projeto USP:
 - `u.core:health-check`: Health checks padronizados
 - `u.core:metrics`: Métricas básicas
 - `u.core:logging`: Logging estruturado
+- `u.service:execution`: Ciclo pós-agendamento (D-Q-B-E), prova de serviço e reputação multidimensional ([`field-execution.md`](./field-execution.md))
+- `u.service:mcp-binding`: Profile de exposição de primitivos USP via MCP / WebMCP com segurança reforçada ([`mcp-binding.md`](./mcp-binding.md))
 
 ### 8.2 Extensões da Comunidade
 

@@ -1,0 +1,433 @@
+openapi: 3.1.0
+info:
+  title: Open USP — Universal Service Protocol Reference API
+  version: 0.2.0-draft
+  summary: Formal HTTP/JSON specification for the USP D-Q-B-E service lifecycle.
+  description: >
+    Reference OpenAPI 3.1 specification for the Universal Service Protocol (USP),
+    covering Serviceability (with geographic granularity & disambiguation),
+    Dynamic & Partial Quoting (with field confidence & provenance),
+    Temporal Inventory & Provisional/Dry-Run Booking, and Field Execution
+    (u.service:execution).
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+
+servers:
+  - url: https://api.provider.example/usp/v1
+    description: Example USP Provider endpoint
+
+security:
+  - bearerAuth: []
+
+paths:
+  /serviceability:
+    post:
+      operationId: checkServiceability
+      summary: Validate geographic serviceability and logistics cost
+      parameters:
+        - $ref: '#/components/parameters/TenantIdHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ServiceabilityRequest'
+      responses:
+        '200':
+          description: Serviceability result (SERVICABLE, NEEDS_DISAMBIGUATION, or OUT_OF_AREA)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceabilityResponse'
+
+  /requirements/{service_category}:
+    get:
+      operationId: getRequirements
+      summary: Retrieve machine-readable input schema required to quote a service
+      parameters:
+        - name: service_category
+          in: path
+          required: true
+          schema:
+            type: string
+        - $ref: '#/components/parameters/TenantIdHeader'
+      responses:
+        '200':
+          description: Required and optional fields for dynamic quoting
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RequirementsResponse'
+
+  /quote:
+    post:
+      operationId: requestQuote
+      summary: Request a deterministic, estimated, or partial progressive quote
+      parameters:
+        - $ref: '#/components/parameters/TenantIdHeader'
+        - $ref: '#/components/parameters/ExecutionModeHeader'
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QuoteRequest'
+      responses:
+        '200':
+          description: Quote calculation result (DEFINITIVE, ESTIMATE, or PARTIAL_QUOTE)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuoteResponse'
+
+  /slots:
+    get:
+      operationId: listAvailableSlots
+      summary: Query available temporal inventory (time slots)
+      parameters:
+        - $ref: '#/components/parameters/TenantIdHeader'
+        - name: date
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: duration_minutes
+          in: query
+          required: true
+          schema:
+            type: integer
+            minimum: 15
+      responses:
+        '200':
+          description: Available time slots
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [available_slots]
+                properties:
+                  available_slots:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/TimeSlot'
+
+  /book:
+    post:
+      operationId: bookService
+      summary: Confirm or provisionally reserve a quoted service slot
+      parameters:
+        - $ref: '#/components/parameters/TenantIdHeader'
+        - $ref: '#/components/parameters/ExecutionModeHeader'
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BookRequest'
+      responses:
+        '200':
+          description: Dry-run simulation result (no state committed)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookResponse'
+        '201':
+          description: Service order confirmed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookResponse'
+        '202':
+          description: Provisional booking created, awaiting human approval
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookResponse'
+
+  /orders/{order_id}/execution:
+    get:
+      operationId: getOrderExecution
+      summary: Inspect post-booking execution state and Proof of Service (u.service:execution)
+      parameters:
+        - name: order_id
+          in: path
+          required: true
+          description: Opaque order publicId (UUID)
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/TenantIdHeader'
+      responses:
+        '200':
+          description: Current execution status and proof of service
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExecutionStatusResponse'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    TenantIdHeader:
+      name: X-USP-Tenant-Id
+      in: header
+      required: true
+      description: Opaque tenant/branch UUID. Silent fallback is forbidden.
+      schema:
+        type: string
+        format: uuid
+    ExecutionModeHeader:
+      name: X-USP-Execution-Mode
+      in: header
+      required: false
+      schema:
+        type: string
+        enum: [live, dry_run, provisional]
+        default: live
+    IdempotencyKeyHeader:
+      name: Idempotency-Key
+      in: header
+      required: false
+      schema:
+        type: string
+        minLength: 8
+        maxLength: 128
+
+  schemas:
+    ServiceabilityRequest:
+      type: object
+      required: [service_category, location_granularity, location]
+      properties:
+        service_category:
+          type: string
+        location_granularity:
+          type: string
+          enum: [neighborhood, place_alias, exact_address, building_unit]
+        location:
+          type: object
+          properties:
+            query:
+              type: string
+            latitude:
+              type: number
+            longitude:
+              type: number
+            address_components:
+              type: object
+              properties:
+                neighborhood: { type: string }
+                city: { type: string }
+                state: { type: string }
+                country: { type: string }
+                postal_code: { type: string }
+
+    ServiceabilityResponse:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [SERVICABLE, NEEDS_DISAMBIGUATION, OUT_OF_AREA]
+        service_area_id:
+          type: string
+        lead_time_days:
+          type: integer
+        travel_fee:
+          type: object
+          properties:
+            amount: { type: number }
+            currency: { type: string }
+            reason: { type: string }
+            logistics_breakdown:
+              type: object
+              properties:
+                distance_km: { type: number }
+                estimated_travel_minutes: { type: integer }
+                tolls: { type: number }
+        candidates:
+          type: array
+          items:
+            type: object
+            required: [place_id, display_name]
+            properties:
+              place_id: { type: string }
+              display_name: { type: string }
+              neighborhood: { type: string }
+        next_action:
+          type: string
+
+    RequirementsResponse:
+      type: object
+      required: [required_fields]
+      properties:
+        required_fields:
+          type: array
+          items:
+            type: object
+            required: [key, type, description]
+            properties:
+              key: { type: string }
+              type: { type: string }
+              optional: { type: boolean }
+              options:
+                type: array
+                items: { type: string }
+              description: { type: string }
+
+    QuoteRequest:
+      type: object
+      required: [session_id, service_category, inputs]
+      properties:
+        session_id: { type: string }
+        service_category: { type: string }
+        location_context:
+          type: object
+          additionalProperties: true
+        inputs:
+          type: object
+          additionalProperties: true
+
+    QuoteResponse:
+      type: object
+      required: [quote_id, type, currency, next_action]
+      properties:
+        quote_id:
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum: [DEFINITIVE, ESTIMATE, PARTIAL_QUOTE]
+        valid_until:
+          type: string
+          format: date-time
+        currency:
+          type: string
+        priced_items:
+          type: array
+          items:
+            type: object
+            required: [label, amount]
+            properties:
+              label: { type: string }
+              dimensions: { type: string }
+              amount: { type: number }
+              confidence:
+                type: number
+                minimum: 0
+                maximum: 1
+              source:
+                type: string
+                enum: [agent_autofill, human_edited, historical_db]
+        pending_items:
+          type: array
+          items:
+            type: object
+            required: [label, measurement_pending]
+            properties:
+              label: { type: string }
+              quantity: { type: integer }
+              measurement_pending: { type: boolean }
+              missing_fields:
+                type: array
+                items: { type: string }
+        price_breakdown:
+          type: object
+          properties:
+            base_service: { type: number }
+            materials: { type: number }
+            logistics: { type: number }
+            total: { type: number }
+        subtotal_priced:
+          type: number
+        next_action:
+          type: string
+          enum: [SELECT_SLOT, BOOK_VISIT, COLLECT_MISSING_INPUTS]
+
+    TimeSlot:
+      type: object
+      required: [slot_id, start_time, end_time]
+      properties:
+        slot_id: { type: string }
+        start_time: { type: string }
+        end_time: { type: string }
+
+    BookRequest:
+      type: object
+      required: [quote_id, slot_id, customer]
+      properties:
+        quote_id:
+          type: string
+          format: uuid
+        slot_id: { type: string }
+        customer:
+          type: object
+          required: [name]
+          properties:
+            name: { type: string }
+            contact_ref: { type: string }
+
+    BookResponse:
+      type: object
+      required: [order_id, status, execution_mode]
+      properties:
+        order_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [CONFIRMED, PROVISIONAL, SIMULATED]
+        execution_mode:
+          type: string
+          enum: [live, dry_run, provisional]
+        audit_ref:
+          type: string
+          format: uuid
+
+    ExecutionStatusResponse:
+      type: object
+      required: [order_id, status]
+      properties:
+        order_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+            - CONFIRMED
+            - DISPATCHED
+            - EN_ROUTE
+            - CHECKED_IN
+            - IN_PROGRESS
+            - PROOF_SUBMITTED
+            - COMPLETED
+            - DISPUTED
+            - CANCELLED
+        checked_in_at:
+          type: string
+          format: date-time
+        completed_at:
+          type: string
+          format: date-time
+        proof:
+          type: object
+          properties:
+            checkin_distance_meters: { type: number }
+            checklist_completed: { type: boolean }
+            evidence_urls:
+              type: array
+              items:
+                type: object
+                required: [kind, url, expires_at]
+                properties:
+                  kind: { type: string }
+                  url: { type: string, format: uri }
+                  expires_at: { type: string, format: date-time }
