@@ -42,18 +42,23 @@ A documentação completa do protocolo está disponível na pasta [`manifest/`](
 - [Especificação Técnica](./manifest/specification.md) - Detalhes técnicos e implementação
 - [Contratos de Serviço](./manifest/contracts.md) - Definição de contratos e interfaces
 - [Mensagens](./manifest/messages.md) - Estrutura de mensagens e payloads
-- [Segurança](./manifest/security.md) - Especificações de segurança
+- [Segurança](./manifest/security.md) - Especificações de segurança e hardening de produção
 - [Extensões](./manifest/extensions.md) - Como criar extensões
+- [Execução em Campo (`u.service:execution`)](./manifest/field-execution.md) - Ciclo pós-booking (D-Q-B-E), prova de serviço e reputação
+- [Binding `USP-over-MCP` & WebMCP](./manifest/mcp-binding.md) - Como expor primitivos USP via ferramentas MCP seguras
 
 **English:**
 - [Main Manifest](./manifest/README.en.md) - Overview and protocol specification
 - [Technical Specification](./manifest/specification.en.md) - Technical details and implementation
 - [Service Contracts](./manifest/contracts.en.md) - Contract and interface definitions
 - [Messages](./manifest/messages.en.md) - Message structure and payloads
-- [Security](./manifest/security.en.md) - Security specifications
+- [Security](./manifest/security.en.md) - Security specifications and production hardening
 - [Extensions](./manifest/extensions.en.md) - How to create extensions
+- [Field Execution (`u.service:execution`)](./manifest/field-execution.en.md) - Post-booking lifecycle (D-Q-B-E), proof of service & reputation
+- [`USP-over-MCP` & WebMCP Binding](./manifest/mcp-binding.en.md) - Exposing USP primitives safely over MCP tools
 
-- [Exemplos](./examples/) - Exemplos de implementação e uso
+- [OpenAPI 3.1 Reference Spec (`v0.2`)](./spec/openapi/usp-v0.2.yaml) - Schema formal HTTP/JSON do ciclo D-Q-B-E
+- [Exemplos](./examples/) - Exemplos de implementação, contratos e fluxos completos
 
 ## 🚀 Início Rápido
 

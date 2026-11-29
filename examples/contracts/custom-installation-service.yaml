@@ -1,0 +1,106 @@
+contract:
+  name: "CustomInstallationService"
+  version: "0.2.0"
+  namespace: "u.service"
+  description: "On-site custom safety net installation service with geographic resolution, progressive quoting, and field execution verification."
+
+  extensions:
+    - namespace: "u.service"
+      name: "execution"
+      version: "0.2.0"
+      config:
+        require_geofence_checkin: true
+        require_signed_artifact_urls: true
+    - namespace: "u.service"
+      name: "mcp-binding"
+      version: "0.2.0"
+      config:
+        deny_by_default: true
+        unverified_write_mode: "provisional"
+
+  methods:
+    - name: "checkServiceability"
+      type: "query"
+      description: "Checks whether the target location is inside a serviced area, supporting neighborhood vs. place_alias granularity and disambiguation."
+      authentication: "optional"
+      input:
+        type: "object"
+        required: ["service_category", "location_granularity", "location"]
+        properties:
+          service_category:
+            type: "string"
+            example: "safety_net_installation"
+          location_granularity:
+            type: "string"
+            enum: ["neighborhood", "place_alias", "exact_address", "building_unit"]
+          location:
+            type: "object"
+            properties:
+              query: { type: "string" }
+              neighborhood: { type: "string" }
+              city: { type: "string" }
+      output:
+        type: "object"
+        required: ["status"]
+        properties:
+          status:
+            type: "string"
+            enum: ["SERVICABLE", "NEEDS_DISAMBIGUATION", "OUT_OF_AREA"]
+          travel_fee:
+            type: "object"
+          candidates:
+            type: "array"
+
+    - name: "requestQuote"
+      type: "query"
+      description: "Computes a definitive, estimated, or partial progressive quote without silently dropping unmeasured items."
+      authentication: "optional"
+      input:
+        type: "object"
+        required: ["tenant_public_id", "service_category", "items"]
+        properties:
+          tenant_public_id: { type: "string", format: "uuid" }
+          service_category: { type: "string" }
+          items: { type: "array" }
+      output:
+        type: "object"
+        required: ["quote_id", "type", "next_action"]
+        properties:
+          quote_id: { type: "string", format: "uuid" }
+          type: { type: "string", enum: ["DEFINITIVE", "ESTIMATE", "PARTIAL_QUOTE"] }
+          priced_items: { type: "array" }
+          pending_items: { type: "array" }
+          next_action: { type: "string" }
+
+    - name: "bookService"
+      type: "command"
+      description: "Reserves an installation slot. Supports dry_run and provisional human-in-the-loop approval."
+      authentication: "required"
+      authorization:
+        roles: ["customer_verified", "operator", "tenant_admin"]
+      input:
+        type: "object"
+        required: ["tenant_public_id", "idempotency_key", "quote_id", "slot_id"]
+        properties:
+          tenant_public_id: { type: "string", format: "uuid" }
+          idempotency_key: { type: "string" }
+          execution_mode: { type: "string", enum: ["live", "dry_run", "provisional"] }
+          quote_id: { type: "string", format: "uuid" }
+          slot_id: { type: "string" }
+      output:
+        type: "object"
+        required: ["order_id", "status", "audit_ref"]
+        properties:
+          order_id: { type: "string", format: "uuid" }
+          status: { type: "string", enum: ["CONFIRMED", "PROVISIONAL", "SIMULATED"] }
+          audit_ref: { type: "string", format: "uuid" }
+
+  events:
+    - name: "u.service:action.provisional_created"
+      description: "Emitted when a booking requires human approval before committing."
+    - name: "u.service:action.approved"
+      description: "Emitted when a human operator approves a provisional booking."
+    - name: "u.service:execution.proof_submitted"
+      description: "Emitted when the field technician uploads signed proof of service."
+    - name: "u.service:execution.rated"
+      description: "Emitted with multidimensional reputation metrics after completion."

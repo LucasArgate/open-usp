@@ -45,6 +45,10 @@ The header contains message control information:
 | `service` | string | Yes | Target service ID |
 | `endpoint` | string | Yes | Endpoint within the service |
 | `correlationId` | string (UUID) | No | ID to correlate request/response |
+| `tenantId` | string (UUID) | Conditional | Opaque tenant/branch identifier (mandatory in multi-tenant providers; no silent fallback) |
+| `idempotencyKey` | string | Conditional | Deterministic key for safe deduplication/replay on commands |
+| `executionMode` | enum | No | Execution mode: `live` (default), `dry_run`, or `provisional` |
+| `auditRef` | string (UUID) | No | Reference to the immutable entry in the `u.core` Audit Journal / Ledger |
 | `version` | string | Yes | USP protocol version |
 
 ## 3. Message Types
@@ -91,6 +95,15 @@ Response message sent by a service to an agent.
 ### 3.3 Event
 
 Event message published by a service.
+
+#### 3.3.1 Asynchronous Lifecycle & Human-in-the-Loop Approval (v0.2)
+Long-running or background operations (e.g., media extraction, async digestion, or `provisional` bookings) MUST publish explicit lifecycle transitions (`queued` → `processing` → `done` | `failed`) and, when human approval is required, emit the canonical events:
+
+- `u.service:action.provisional_created` — action accepted (`202 Accepted`) awaiting human review;
+- `u.service:action.approved` — human operator approved execution (includes `approvedBy`, `auditRef`, and confirmed `order_id`);
+- `u.service:action.rejected` — human operator rejected or amended the request (includes structured `reasonCode`).
+
+> **Structured Facts vs. Natural Language (v0.2):** Response and event payloads **MUST** carry structured facts, statuses, and constraints rather than rigid conversational scripts. Adapting tone to the user's channel (WhatsApp, web chat, voice) is the consuming agent's responsibility.
 
 ### 3.4 Error
 

@@ -72,11 +72,13 @@ Como negociações de serviços podem ser longas e multi-turno, o USP exige que 
 
 O USP é projetado para ser agnóstico ao transporte (pode rodar sobre HTTP/REST, gRPC ou até WebSockets), mas a implementação de referência foca em **JSON sobre HTTP**.
 
-O fluxo de interação segue o **Ciclo D-Q-B**: *Discovery -> Quoting -> Booking*.
+O fluxo de interação segue o **Ciclo D-Q-B(-E)**: *Discovery -> Quoting -> Booking* (e, via extensão [`u.service:execution`](./field-execution.md), *Execution & Verification*).
 
 ### 4.1. Descoberta & Capacidade de Serviço (`/check`)
 
 O ponto de entrada. O Agente pergunta: "Você realiza o Serviço X no Local Y?"
+
+> **Granularidade Geográfica (v0.2):** No mundo real, clientes raramente fornecem `latitude/longitude`. A requisição deve declarar `location_granularity` (`neighborhood` | `place_alias` | `exact_address` | `building_unit`) para evitar que um bairro seja confundido com nome de condomínio/estabelecimento.
 
 **Request:**
 
@@ -84,10 +86,13 @@ O ponto de entrada. O Agente pergunta: "Você realiza o Serviço X no Local Y?"
 POST /usp/v1/serviceability
 {
   "service_category": "safety_net_installation",
+  "location_granularity": "place_alias",
   "location": {
+    "query": "Residencial Solar, Taquaral",
     "latitude": -22.9099,
     "longitude": -47.0626,
     "address_components": {
+      "neighborhood": "Taquaral",
       "city": "Campinas",
       "state": "SP",
       "country": "BR"
@@ -105,9 +110,28 @@ POST /usp/v1/serviceability
   "travel_fee": {
     "amount": 45.00,
     "currency": "BRL",
-    "reason": "Distance surcharge (>10km)"
+    "reason": "Distance surcharge (>10km)",
+    "logistics_breakdown": {
+      "distance_km": 18.4,
+      "estimated_travel_minutes": 26,
+      "tolls": 12.60
+    }
   },
   "lead_time_days": 2
+}
+```
+
+**Response (Desambiguação Necessária — v0.2):**
+*Usado quando o nome informado corresponde a múltiplos imóveis/unidades no mesmo bairro ou raio geográfico.*
+
+```json
+{
+  "status": "NEEDS_DISAMBIGUATION",
+  "candidates": [
+    { "place_id": "pl_001", "display_name": "Residencial Solar — Torre A", "neighborhood": "Taquaral" },
+    { "place_id": "pl_002", "display_name": "Residencial Solar — Torre B", "neighborhood": "Taquaral" }
+  ],
+  "next_action": "DISAMBIGUATE_LOCATION"
 }
 ```
 
@@ -206,6 +230,38 @@ POST /usp/v1/quote
 }
 ```
 
+**Response (Cenário C: Cotação Parcial / Progressiva — v0.2):**
+*Usado quando o cliente fornece parte das informações com precisão e parte em aberto (ex.: "1 sacada 2,5x2,3 e 3 janelas padrão"). O provedor **nunca** deve emitir uma cotação definitiva omitindo itens citados.*
+
+```json
+{
+  "quote_id": "pq_441099",
+  "type": "PARTIAL_QUOTE",
+  "priced_items": [
+    {
+      "label": "Sacada",
+      "dimensions": "2.5x2.3m",
+      "amount": 333.50,
+      "confidence": 0.96,
+      "source": "agent_autofill"
+    }
+  ],
+  "pending_items": [
+    {
+      "label": "Janelas padrão",
+      "quantity": 3,
+      "measurement_pending": true,
+      "missing_fields": ["width_m", "height_m"]
+    }
+  ],
+  "subtotal_priced": 333.50,
+  "currency": "BRL",
+  "next_action": "COLLECT_MISSING_INPUTS"
+}
+```
+
+> **Regra de Proveniência (v0.2):** Campos marcados com `source: "human_edited"` **nunca** devem ser sobrescritos silenciosamente por extrações automáticas (`agent_autofill`).
+
 ### 4.4. Estoque & Reserva (`/slots` & `/book`)
 
 Gerenciamento de calendário padronizado.
@@ -285,9 +341,9 @@ Estamos procurando por:
 
 ## 8. Roadmap
 
-* **v0.1 (Atual):** Definição do Manifesto e Primitivos Centrais.
-* **v0.2:** Lançamento da Especificação de Referência OpenAPI (Swagger).
-* **v0.3:** Lançamento da Implementação de Referência "USP Adapter" (Node.js & .NET Core).
+* **v0.1 (Concluído):** Definição do Manifesto e Primitivos Centrais.
+* **v0.2 (Atual):** Especificação OpenAPI 3.1 ([`spec/openapi/usp-v0.2.yaml`](../spec/openapi/usp-v0.2.yaml)), cotação parcial (`PARTIAL_QUOTE`), desambiguação geográfica, execução em campo (`u.service:execution`), hardening de produção e binding [`USP-over-MCP`](./mcp-binding.md).
+* **v0.3:** Lançamento da Implementação de Referência "USP Adapter" (Node.js / TypeScript & .NET Core).
 * **v1.0:** Primeira transação em produção ao vivo entre um LLM major e um provedor de serviços local.
 
 ---

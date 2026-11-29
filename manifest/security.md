@@ -54,6 +54,17 @@ Agentes apresentam um Manifesto Assinado (similar ao conceito de `souls.md`), co
 
 Para garantir controle humano, todo provedor USP deve implementar um protocolo de revogação. Ao acionar o "Botão de Pânico", o servidor envia um sinal de `SIGTERM` padronizado, e o agente deve cessar operações imediatamente.
 
+### 2.6 Hardening de Produção & Threat Model para Agentes (v0.2)
+
+Experiências reais de operação agêntica em produção demonstram que controles conceituais precisam de salvaguardas concretas na camada de protocolo:
+
+1. **Destination Scoping (Anti-Exfiltração por Prompt Injection):** Ferramentas com efeitos externos (envio de mensagens, e-mails, webhooks) **DEVEM** restringir destinatários a contatos/sessões previamente autorizados dentro do tenant da sessão, impedindo desvio de dados para alvos arbitrários.
+2. **Opaque Public IDs (`publicId`) & Signed Capability URLs:** Entidades expostas em contratos USP **DEVEM** usar identificadores opacos (UUID) em vez de IDs inteiros sequenciais. Documentos sensíveis (orçamentos PDF, notas fiscais, fotos de execução) **DEVEM** usar URLs assinadas (HMAC-SHA256) com verificação em tempo constante e expiração.
+3. **Isolamento Multi-Tenant por Contrato (Fail-Closed):** Toda operação com escopo de unidade/loja **DEVE** validar explicitamente o `tenantId` contra as permissões da sessão autenticada; fallbacks silenciosos para tenant padrão são **proibidos**.
+4. **Monetary & Risk Budget Ledger + Hard Lock:** Além do orçamento de risco por ação, provedores **DEVEM** manter um ledger auditável com teto de custo/risco e trava de emergência (`hardLock`) que bloqueia comandos críticos imediatamente com `u.core:SERVICE_LOCKED`.
+5. **Anti-SSRF em Payloads com URLs Externas:** Ao processar `photo_url`, anexos ou URLs de callback informados por agentes, o servidor **DEVE** bloquear endereços de loopback, redes privadas (RFC 1918), link-local/metadata (`169.254.0.0/16`) e redirecionamentos abertos.
+6. **Binding MCP Seguro (OAuth 2.1 + PKCE `S256` + Deny-by-Default):** Servidores que expõem USP via MCP **DEVEM** aplicar descoberta e execução *deny-by-default* por papel, PKCE `S256` obrigatório, códigos de autorização de uso único e isolamento de papéis de campo. Ver [`manifest/mcp-binding.md`](./mcp-binding.md).
+
 ---
 
 ## 3. Implementação Técnica de Segurança (Defense in Depth)

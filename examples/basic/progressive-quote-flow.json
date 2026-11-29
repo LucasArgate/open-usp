@@ -1,0 +1,134 @@
+{
+  "scenario": "Progressive quoting with neighborhood vs. place alias resolution, partial quote, dry-run, and provisional human approval",
+  "protocol_version": "0.2.0-draft",
+  "tenant_public_id": "11111111-2222-4333-8444-555555555555",
+  "steps": [
+    {
+      "step": 1,
+      "title": "Customer mentions only neighborhood ('Taquaral, Campinas')",
+      "request": {
+        "method": "POST",
+        "endpoint": "/usp/v1/serviceability",
+        "body": {
+          "service_category": "safety_net_installation",
+          "location_granularity": "neighborhood",
+          "location": {
+            "address_components": {
+              "neighborhood": "Taquaral",
+              "city": "Campinas",
+              "state": "SP",
+              "country": "BR"
+            }
+          }
+        }
+      },
+      "response": {
+        "status_code": 200,
+        "body": {
+          "status": "SERVICABLE",
+          "service_area_id": "campinas_metro",
+          "lead_time_days": 2
+        }
+      }
+    },
+    {
+      "step": 2,
+      "title": "Customer sends mixed inputs ('1 balcony 2.5x2.3m and 3 standard windows') -> PARTIAL_QUOTE",
+      "request": {
+        "method": "POST",
+        "endpoint": "/usp/v1/quote",
+        "headers": {
+          "X-USP-Tenant-Id": "11111111-2222-4333-8444-555555555555",
+          "Idempotency-Key": "quote-sess-8829-turn-2"
+        },
+        "body": {
+          "session_id": "agent_session_8829",
+          "service_category": "safety_net_installation",
+          "inputs": {
+            "openings": [
+              { "label": "Sacada", "width_m": 2.5, "height_m": 2.3 },
+              { "label": "Janelas padrão", "quantity": 3, "dimensions": "unknown" }
+            ]
+          }
+        }
+      },
+      "response": {
+        "status_code": 200,
+        "body": {
+          "quote_id": "a1b2c3d4-1111-4222-8333-444455556666",
+          "type": "PARTIAL_QUOTE",
+          "currency": "BRL",
+          "priced_items": [
+            {
+              "label": "Sacada",
+              "dimensions": "2.5x2.3m",
+              "amount": 333.50,
+              "confidence": 0.96,
+              "source": "agent_autofill"
+            }
+          ],
+          "pending_items": [
+            {
+              "label": "Janelas padrão",
+              "quantity": 3,
+              "measurement_pending": true,
+              "missing_fields": ["width_m", "height_m"]
+            }
+          ],
+          "subtotal_priced": 333.50,
+          "next_action": "COLLECT_MISSING_INPUTS"
+        }
+      }
+    },
+    {
+      "step": 3,
+      "title": "Unverified agent attempts booking -> automatically downgraded to 202 PROVISIONAL",
+      "request": {
+        "method": "POST",
+        "endpoint": "/usp/v1/book",
+        "headers": {
+          "X-USP-Tenant-Id": "11111111-2222-4333-8444-555555555555",
+          "X-USP-Execution-Mode": "provisional",
+          "Idempotency-Key": "book-sess-8829-slot-101"
+        },
+        "body": {
+          "quote_id": "a1b2c3d4-1111-4222-8333-444455556666",
+          "slot_id": "s_101",
+          "customer": {
+            "name": "Cliente Exemplo",
+            "contact_ref": "conv_994411"
+          }
+        }
+      },
+      "response": {
+        "status_code": 202,
+        "body": {
+          "order_id": "9f2a1c4e-7b8d-4f10-9e3c-1b2a3c4d5e6f",
+          "status": "PROVISIONAL",
+          "execution_mode": "provisional",
+          "audit_ref": "7c6b5a4d-9999-4888-8777-666655554444"
+        }
+      }
+    },
+    {
+      "step": 4,
+      "title": "Human operator approves provisional booking -> canonical event emitted",
+      "event": {
+        "header": {
+          "id": "e0f1a2b3-1234-4567-89ab-cdef01234567",
+          "type": "event",
+          "event": "u.service:action.approved",
+          "timestamp": "2026-11-29T18:25:00Z",
+          "tenantId": "11111111-2222-4333-8444-555555555555",
+          "auditRef": "7c6b5a4d-9999-4888-8777-666655554444",
+          "version": "0.2.0"
+        },
+        "payload": {
+          "order_id": "9f2a1c4e-7b8d-4f10-9e3c-1b2a3c4d5e6f",
+          "status": "CONFIRMED",
+          "approved_by": "operator_uuid_01"
+        }
+      }
+    }
+  ]
+}

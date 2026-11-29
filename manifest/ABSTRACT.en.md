@@ -70,11 +70,13 @@ Because service negotiations can be long and multi-turn, USP requires transactio
 
 The USP is designed to be transport-agnostic (it can run over HTTP/REST, gRPC, or even WebSockets), but the reference implementation focuses on **JSON over HTTP**.
 
-The interaction flow follows the **D-Q-B Cycle**: *Discovery -> Quoting -> Booking*.
+The interaction flow follows the **D-Q-B(-E) Cycle**: *Discovery -> Quoting -> Booking* (and, via the [`u.service:execution`](./field-execution.en.md) extension, *Execution & Verification*).
 
 ### 4.1. Discovery & Serviceability (`/check`)
 
 The entry point. The Agent asks: "Do you perform Service X at Location Y?"
+
+> **Geographic Granularity (v0.2):** Customers rarely provide `latitude/longitude`. Requests should declare `location_granularity` (`neighborhood` | `place_alias` | `exact_address` | `building_unit`) so providers never confuse a neighborhood with a building or venue name.
 
 **Request:**
 
@@ -82,10 +84,13 @@ The entry point. The Agent asks: "Do you perform Service X at Location Y?"
 POST /usp/v1/serviceability
 {
   "service_category": "safety_net_installation",
+  "location_granularity": "place_alias",
   "location": {
+    "query": "Residencial Solar, Taquaral",
     "latitude": -22.9099,
     "longitude": -47.0626,
     "address_components": {
+      "neighborhood": "Taquaral",
       "city": "Campinas",
       "state": "SP",
       "country": "BR"
@@ -103,9 +108,28 @@ POST /usp/v1/serviceability
   "travel_fee": {
     "amount": 45.00,
     "currency": "BRL",
-    "reason": "Distance surcharge (>10km)"
+    "reason": "Distance surcharge (>10km)",
+    "logistics_breakdown": {
+      "distance_km": 18.4,
+      "estimated_travel_minutes": 26,
+      "tolls": 12.60
+    }
   },
   "lead_time_days": 2
+}
+```
+
+**Response (Disambiguation Required — v0.2):**
+*Used when the supplied name matches multiple buildings/units within the same neighborhood or radius.*
+
+```json
+{
+  "status": "NEEDS_DISAMBIGUATION",
+  "candidates": [
+    { "place_id": "pl_001", "display_name": "Residencial Solar — Tower A", "neighborhood": "Taquaral" },
+    { "place_id": "pl_002", "display_name": "Residencial Solar — Tower B", "neighborhood": "Taquaral" }
+  ],
+  "next_action": "DISAMBIGUATE_LOCATION"
 }
 ```
 
@@ -203,6 +227,38 @@ POST /usp/v1/quote
   "next_action": "BOOK_VISIT" // Instead of BOOK_SERVICE
 }
 ```
+
+**Response (Scenario C: Partial / Progressive Quote — v0.2):**
+*Used when the customer provides partial precise inputs alongside open items (e.g., "1 balcony 2.5x2.3m and 3 standard windows"). Providers **must never** issue a definitive quote while silently dropping mentioned items.*
+
+```json
+{
+  "quote_id": "pq_441099",
+  "type": "PARTIAL_QUOTE",
+  "priced_items": [
+    {
+      "label": "Balcony",
+      "dimensions": "2.5x2.3m",
+      "amount": 333.50,
+      "confidence": 0.96,
+      "source": "agent_autofill"
+    }
+  ],
+  "pending_items": [
+    {
+      "label": "Standard windows",
+      "quantity": 3,
+      "measurement_pending": true,
+      "missing_fields": ["width_m", "height_m"]
+    }
+  ],
+  "subtotal_priced": 333.50,
+  "currency": "BRL",
+  "next_action": "COLLECT_MISSING_INPUTS"
+}
+```
+
+> **Provenance Rule (v0.2):** Fields marked with `source: "human_edited"` **must never** be silently overwritten by automated agent extractions (`agent_autofill`).
 
 ### 4.4. Inventory & Booking (`/slots` & `/book`)
 
