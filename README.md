@@ -34,6 +34,7 @@ A documentação completa do protocolo está disponível na pasta [`manifest/`](
 
 - [Abstract](./manifest/ABSTRACT.md) - Manifesto fundador do USP (Português)
 - [Abstract](./manifest/ABSTRACT.en.md) - Founding manifesto of USP (English)
+- [Evidências e Alinhamento Institucional](./evidencias/README.md) - Referências externas e alinhamento de Estado (EV-001 G20 Miami 2026)
 
 ### Especificações Técnicas
 
