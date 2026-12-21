@@ -115,6 +115,8 @@ Este projeto está sob a licença MIT. Veja o arquivo [LICENSE](./LICENSE) para 
 **Lucas Argate**
 
 - GitHub: [@lucasargate](https://github.com/lucasargate)
+- Article (ActionDev Blog): [Por que abri o Open USP v0.2: especificando a economia de serviços para agentes de IA em código aberto](https://actiondev.com.br/blog/open-usp-v02-protocolo-aberto-economia-de-servicos)
+- Blog: [ActionDev Blog](https://actiondev.com.br/blog)
 
 ## 🙏 Agradecimentos
 
@@ -219,6 +221,8 @@ This project is licensed under the MIT License. See the [LICENSE](./LICENSE) fil
 **Lucas Argate**
 
 - GitHub: [@lucasargate](https://github.com/lucasargate)
+- Article (ActionDev Blog): [Por que abri o Open USP v0.2: especificando a economia de serviços para agentes de IA em código aberto](https://actiondev.com.br/blog/open-usp-v02-protocolo-aberto-economia-de-servicos)
+- Blog: [ActionDev Blog](https://actiondev.com.br/blog)
 
 ## 🙏 Acknowledgments
 
